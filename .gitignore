@@ -1,0 +1,23 @@
+# Compiled binaries
+bin/
+
+# Runtime data (generated during execution)
+data/input/
+data/work/
+data/output/
+
+# GnuCOBOL intermediate files
+*.o
+*.so
+*.dll
+
+# Editor files
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
