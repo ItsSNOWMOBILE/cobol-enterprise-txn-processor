@@ -159,10 +159,12 @@
       * Report formatting
        01  WS-RPT-HEADER-1.
            05  FILLER                  PIC X(05) VALUE SPACES.
-           05  FILLER                  PIC X(50) VALUE 'ENTERPRISE FINANCIAL SERVICES CORP.'.
+           05  FILLER                  PIC X(50)
+               VALUE 'ENTERPRISE FINANCIAL SERVICES CORP.'.
        01  WS-RPT-HEADER-2.
            05  FILLER                  PIC X(05) VALUE SPACES.
-           05  FILLER                  PIC X(50) VALUE 'TRANSACTION VALIDATION ERROR REPORT'.
+           05  FILLER                  PIC X(50)
+               VALUE 'TRANSACTION VALIDATION ERROR REPORT'.
        01  WS-RPT-HEADER-3.
            05  FILLER                  PIC X(05) VALUE SPACES.
            05  FILLER                  PIC X(12) VALUE 'RUN DATE:   '.
