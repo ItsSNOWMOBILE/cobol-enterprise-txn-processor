@@ -336,7 +336,7 @@
                    OR TXN-IS-TRANSFER OR TXN-IS-FEE
                    OR TXN-IS-INTEREST OR TXN-IS-ADJUSTMENT)
                SET TXN-IS-INVALID TO TRUE
-               PERFORM 5000-WRITE-ERROR-E07
+               PERFORM 5070-WRITE-ERROR-E07
            END-IF
            .
 
