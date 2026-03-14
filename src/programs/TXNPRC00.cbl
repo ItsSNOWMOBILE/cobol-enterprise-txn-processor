@@ -436,6 +436,11 @@
       * Credit target
                    ADD TXN-AMOUNT
                        TO WS-AT-CURR-BAL(WS-TGT-IDX)
+                   ADD TXN-AMOUNT
+                       TO WS-AT-DAILY-CREDIT(WS-TGT-IDX)
+                   ADD 1 TO WS-AT-DAILY-TXN-CT(WS-TGT-IDX)
+                   MOVE WS-CURR-DATE
+                       TO WS-AT-LAST-TXN(WS-TGT-IDX)
 
                    MOVE WS-AT-CURR-BAL(WS-SRC-IDX)
                        TO WS-AFTER-BAL
