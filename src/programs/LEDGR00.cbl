@@ -276,6 +276,21 @@
                END-IF
            END-PERFORM
 
+      * If not found, add as new ledger account
+           IF WS-DEBIT-IDX = 0
+               ADD 1 TO WS-LEDG-COUNT
+               MOVE JRN-DEBIT-ACCOUNT
+                   TO WS-LG-ACCOUNT-NUM(WS-LEDG-COUNT)
+               MOVE ZEROS
+                   TO WS-LG-TOTAL-DEBIT(WS-LEDG-COUNT)
+               MOVE ZEROS
+                   TO WS-LG-TOTAL-CREDIT(WS-LEDG-COUNT)
+               MOVE ZEROS
+                   TO WS-LG-NET-BALANCE(WS-LEDG-COUNT)
+               MOVE ZEROS
+                   TO WS-LG-POSTING-CT(WS-LEDG-COUNT)
+               MOVE WS-LEDG-COUNT TO WS-DEBIT-IDX
+           END-IF
            .
 
        3300-FIND-CREDIT-ACCOUNT.
@@ -289,6 +304,20 @@
                END-IF
            END-PERFORM
 
+           IF WS-CREDIT-IDX = 0
+               ADD 1 TO WS-LEDG-COUNT
+               MOVE JRN-CREDIT-ACCOUNT
+                   TO WS-LG-ACCOUNT-NUM(WS-LEDG-COUNT)
+               MOVE ZEROS
+                   TO WS-LG-TOTAL-DEBIT(WS-LEDG-COUNT)
+               MOVE ZEROS
+                   TO WS-LG-TOTAL-CREDIT(WS-LEDG-COUNT)
+               MOVE ZEROS
+                   TO WS-LG-NET-BALANCE(WS-LEDG-COUNT)
+               MOVE ZEROS
+                   TO WS-LG-POSTING-CT(WS-LEDG-COUNT)
+               MOVE WS-LEDG-COUNT TO WS-CREDIT-IDX
+           END-IF
            .
 
        4000-VERIFY-BALANCE.
