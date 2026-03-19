@@ -145,6 +145,7 @@
            05  WS-HASH-RESULT         PIC X(16).
            05  WS-HASH-WORK           PIC 9(10).
            05  WS-IMBALANCE           PIC S9(15)V99.
+           05  WS-IMBALANCE-DISP      PIC -(15)9.99.
 
        PROCEDURE DIVISION.
        0000-MAIN-CONTROL.
@@ -325,9 +326,11 @@
                WS-TOTAL-DEBITS - WS-TOTAL-CREDITS
 
            IF WS-IMBALANCE NOT = 0
+               MOVE WS-IMBALANCE TO WS-IMBALANCE-DISP
                DISPLAY '*** WARNING: LEDGER IMBALANCE DETECTED ***'
                DISPLAY '  Total debits:  ' WS-TOTAL-DEBITS
                DISPLAY '  Total credits: ' WS-TOTAL-CREDITS
+               DISPLAY '  Imbalance:     ' WS-IMBALANCE-DISP
            ELSE
                DISPLAY 'LEDGR00: Double-entry balance verified OK'
                DISPLAY '  Total debits  = Total credits = '
