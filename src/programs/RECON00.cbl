@@ -152,6 +152,7 @@
            05  WS-EXPECTED-BAL        PIC S9(13)V99.
            05  WS-BAL-DIFF            PIC S9(13)V99.
            05  WS-SWING-PCT           PIC 9(05)V99.
+           05  WS-DISPLAY-AMT         PIC -(15)9.99.
            05  WS-PREV-HASH           PIC X(16) VALUE ALL '0'.
            05  WS-HASH-RESULT         PIC X(16).
            05  WS-HASH-WORK           PIC 9(10).
@@ -309,11 +310,13 @@
            WRITE RECON-RPT-REC FROM WS-RPT-DETAIL
 
            MOVE 'Total debit amounts:' TO WS-RD-LABEL
-           MOVE WS-TOTAL-DEBITS TO WS-RD-VALUE
+           MOVE WS-TOTAL-DEBITS TO WS-DISPLAY-AMT
+           MOVE WS-DISPLAY-AMT TO WS-RD-VALUE
            WRITE RECON-RPT-REC FROM WS-RPT-DETAIL
 
            MOVE 'Total credit amounts:' TO WS-RD-LABEL
-           MOVE WS-TOTAL-CREDITS TO WS-RD-VALUE
+           MOVE WS-TOTAL-CREDITS TO WS-DISPLAY-AMT
+           MOVE WS-DISPLAY-AMT TO WS-RD-VALUE
            WRITE RECON-RPT-REC FROM WS-RPT-DETAIL
 
            COMPUTE WS-IMBALANCE =
