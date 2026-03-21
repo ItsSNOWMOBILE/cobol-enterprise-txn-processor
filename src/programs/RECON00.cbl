@@ -468,6 +468,17 @@
                    END-IF
                END-IF
 
+      * Suspense account check
+               IF WS-RC-TYPE(WS-SEARCH-IDX) = 'SUS'
+                  AND WS-RC-CURR-BAL(WS-SEARCH-IDX) NOT = 0
+                   ADD 1 TO WS-EXCEPTION-COUNT
+                   MOVE SPACES TO WS-RPT-LINE
+                   STRING '   WARN: Suspense account '
+                       WS-RC-ACCOUNT-NUM(WS-SEARCH-IDX)
+                       ' has non-zero balance'
+                       DELIMITED BY SIZE INTO WS-RPT-LINE
+                   WRITE RECON-RPT-REC FROM WS-RPT-LINE
+               END-IF
            END-PERFORM
 
            IF WS-EXCEPTION-COUNT = 0
