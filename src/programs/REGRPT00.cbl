@@ -211,7 +211,9 @@
        0000-MAIN-CONTROL.
            PERFORM 1000-INITIALIZE
            PERFORM 2000-ANALYZE-TRANSACTIONS
+           PERFORM 3000-LOAD-RISK-DATA
            PERFORM 4000-WRITE-TXN-SUMMARY
+           PERFORM 5000-WRITE-CAPITAL-REPORT
            PERFORM 8000-WRITE-FOOTER
            PERFORM 9000-FINALIZE
            STOP RUN
@@ -297,6 +299,83 @@
            CLOSE PROCESSED-TXN-FILE
            .
 
+       3000-LOAD-RISK-DATA.
+           OPEN INPUT ACCOUNT-FILE
+           SET ACCT-NOT-EOF TO TRUE
+
+           PERFORM UNTIL ACCT-EOF
+               READ ACCOUNT-FILE INTO WS-ACCOUNT-RECORD
+                   AT END
+                       SET ACCT-EOF TO TRUE
+                   NOT AT END
+                       ADD 1 TO WS-RISK-COUNT
+                       MOVE ACT-ACCOUNT-NUM
+                           TO WS-RK-ACCOUNT-NUM(WS-RISK-COUNT)
+                       MOVE ACT-CURRENT-BALANCE
+                           TO WS-RK-BALANCE(WS-RISK-COUNT)
+                       MOVE ACT-RISK-WEIGHT
+                           TO WS-RK-RISK-WEIGHT(WS-RISK-COUNT)
+                       MOVE ACT-SECTOR-CODE
+                           TO WS-RK-SECTOR(WS-RISK-COUNT)
+                       MOVE ACT-TIER
+                           TO WS-RK-TIER(WS-RISK-COUNT)
+
+      * Calculate risk-weighted amount
+                       IF ACT-CURRENT-BALANCE > 0
+                           COMPUTE WS-RK-WEIGHTED-AMT(
+                               WS-RISK-COUNT) =
+                               ACT-CURRENT-BALANCE
+                               * ACT-RISK-WEIGHT
+                           ADD ACT-CURRENT-BALANCE
+                               TO WS-TOTAL-ASSETS
+                           ADD WS-RK-WEIGHTED-AMT(WS-RISK-COUNT)
+                               TO WS-TOTAL-RWA
+                       ELSE
+                           MOVE 0 TO
+                               WS-RK-WEIGHTED-AMT(WS-RISK-COUNT)
+                       END-IF
+
+      * Accumulate sector data
+                       PERFORM 3100-UPDATE-SECTOR
+               END-READ
+           END-PERFORM
+
+           CLOSE ACCOUNT-FILE
+
+      * Set Tier 1 capital (10% of total assets for demo)
+           COMPUTE WS-TIER1-CAPITAL =
+               WS-TOTAL-ASSETS * 0.10
+           .
+
+       3100-UPDATE-SECTOR.
+           MOVE 'N' TO WS-FOUND-FLAG
+           PERFORM VARYING WS-SEARCH-IDX FROM 1 BY 1
+               UNTIL WS-SEARCH-IDX > WS-SECT-COUNT
+               OR WS-FOUND-FLAG = 'Y'
+               IF WS-SC-CODE(WS-SEARCH-IDX) = ACT-SECTOR-CODE
+                   MOVE 'Y' TO WS-FOUND-FLAG
+                   IF ACT-CURRENT-BALANCE > 0
+                       ADD ACT-CURRENT-BALANCE
+                           TO WS-SC-TOTAL-BAL(WS-SEARCH-IDX)
+                   END-IF
+                   ADD 1 TO WS-SC-ACCT-COUNT(WS-SEARCH-IDX)
+               END-IF
+           END-PERFORM
+
+           IF WS-FOUND-FLAG = 'N'
+               ADD 1 TO WS-SECT-COUNT
+               MOVE ACT-SECTOR-CODE
+                   TO WS-SC-CODE(WS-SECT-COUNT)
+               IF ACT-CURRENT-BALANCE > 0
+                   MOVE ACT-CURRENT-BALANCE
+                       TO WS-SC-TOTAL-BAL(WS-SECT-COUNT)
+               ELSE
+                   MOVE 0 TO WS-SC-TOTAL-BAL(WS-SECT-COUNT)
+               END-IF
+               MOVE 1 TO WS-SC-ACCT-COUNT(WS-SECT-COUNT)
+           END-IF
+           .
+
        4000-WRITE-TXN-SUMMARY.
            WRITE REG-RPT-REC FROM RPT-BLANK-LINE
            MOVE SPACES TO WS-RPT-LINE
@@ -348,6 +427,72 @@
            MOVE WS-TOTAL-TXN-COUNT    TO WS-RD-COUNT
            MOVE WS-TOTAL-TXN-VALUE    TO WS-RD-VALUE
            WRITE REG-RPT-REC FROM WS-RPT-DETAIL
+           .
+
+       5000-WRITE-CAPITAL-REPORT.
+           WRITE REG-RPT-REC FROM RPT-BLANK-LINE
+           WRITE REG-RPT-REC FROM RPT-BLANK-LINE
+           MOVE SPACES TO WS-RPT-LINE
+           STRING
+               '     REPORT 2: CAPITAL ADEQUACY (BASEL III)'
+               DELIMITED BY SIZE INTO WS-RPT-LINE
+           WRITE REG-RPT-REC FROM WS-RPT-LINE
+           WRITE REG-RPT-REC FROM RPT-DASH-LINE
+
+           MOVE 'Tier 1 Capital:' TO WS-RD-LABEL
+           MOVE 0 TO WS-RD-COUNT
+           MOVE WS-TIER1-CAPITAL TO WS-RD-VALUE
+           WRITE REG-RPT-REC FROM WS-RPT-DETAIL
+
+           MOVE 'Total Assets:' TO WS-RD-LABEL
+           MOVE WS-TOTAL-ASSETS TO WS-RD-VALUE
+           WRITE REG-RPT-REC FROM WS-RPT-DETAIL
+
+           MOVE 'Risk-Weighted Assets (RWA):' TO WS-RD-LABEL
+           MOVE WS-TOTAL-RWA TO WS-RD-VALUE
+           WRITE REG-RPT-REC FROM WS-RPT-DETAIL
+
+      * Calculate CAR
+           IF WS-TOTAL-RWA > 0
+               COMPUTE WS-CAR-RATIO =
+                   WS-TIER1-CAPITAL / WS-TOTAL-RWA
+           ELSE
+               MOVE 0 TO WS-CAR-RATIO
+           END-IF
+
+           WRITE REG-RPT-REC FROM RPT-DASH-LINE
+
+           MOVE SPACES TO WS-RPT-LINE
+           STRING '     Capital Adequacy Ratio: '
+               WS-CAR-RATIO
+               DELIMITED BY SIZE INTO WS-RPT-LINE
+           WRITE REG-RPT-REC FROM WS-RPT-LINE
+
+           MOVE SPACES TO WS-RPT-LINE
+           IF WS-CAR-RATIO >= 0.08
+               STRING '     Status: COMPLIANT'
+                   ' (minimum 8.00% required)'
+                   DELIMITED BY SIZE INTO WS-RPT-LINE
+           ELSE
+               STRING '     *** NON-COMPLIANT ***'
+                   ' (below 8.00% minimum)'
+                   DELIMITED BY SIZE INTO WS-RPT-LINE
+           END-IF
+           WRITE REG-RPT-REC FROM WS-RPT-LINE
+
+      * Leverage ratio
+           IF WS-TOTAL-ASSETS > 0
+               COMPUTE WS-LEVERAGE-RATIO =
+                   WS-TIER1-CAPITAL / WS-TOTAL-ASSETS
+           ELSE
+               MOVE 0 TO WS-LEVERAGE-RATIO
+           END-IF
+
+           MOVE SPACES TO WS-RPT-LINE
+           STRING '     Leverage Ratio:         '
+               WS-LEVERAGE-RATIO
+               DELIMITED BY SIZE INTO WS-RPT-LINE
+           WRITE REG-RPT-REC FROM WS-RPT-LINE
            .
 
        8000-WRITE-FOOTER.
