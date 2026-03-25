@@ -214,6 +214,7 @@
            PERFORM 3000-LOAD-RISK-DATA
            PERFORM 4000-WRITE-TXN-SUMMARY
            PERFORM 5000-WRITE-CAPITAL-REPORT
+           PERFORM 6000-WRITE-LARGE-TXN-REPORT
            PERFORM 8000-WRITE-FOOTER
            PERFORM 9000-FINALIZE
            STOP RUN
@@ -293,6 +294,24 @@
                                ADD TXN-AMOUNT TO WS-ADJ-VALUE
                        END-EVALUATE
 
+      * Track large transactions (BSA/AML)
+                       IF TXN-AMOUNT >= 10000.00
+                           IF WS-LARGE-COUNT < 500
+                               ADD 1 TO WS-LARGE-COUNT
+                               MOVE TXN-SEQUENCE-NUM
+                                 TO WS-LT-SEQ-NUM(WS-LARGE-COUNT)
+                               MOVE TXN-TYPE
+                                 TO WS-LT-TYPE(WS-LARGE-COUNT)
+                               MOVE TXN-SOURCE-ACCOUNT
+                                 TO WS-LT-SRC-ACCT(WS-LARGE-COUNT)
+                               MOVE TXN-TARGET-ACCOUNT
+                                 TO WS-LT-TGT-ACCT(WS-LARGE-COUNT)
+                               MOVE TXN-AMOUNT
+                                 TO WS-LT-AMOUNT(WS-LARGE-COUNT)
+                               MOVE TXN-DATE
+                                 TO WS-LT-DATE(WS-LARGE-COUNT)
+                           END-IF
+                       END-IF
                END-READ
            END-PERFORM
 
@@ -491,6 +510,62 @@
            MOVE SPACES TO WS-RPT-LINE
            STRING '     Leverage Ratio:         '
                WS-LEVERAGE-RATIO
+               DELIMITED BY SIZE INTO WS-RPT-LINE
+           WRITE REG-RPT-REC FROM WS-RPT-LINE
+           .
+
+       6000-WRITE-LARGE-TXN-REPORT.
+           WRITE REG-RPT-REC FROM RPT-BLANK-LINE
+           WRITE REG-RPT-REC FROM RPT-BLANK-LINE
+           MOVE SPACES TO WS-RPT-LINE
+           STRING
+               '     REPORT 3: LARGE TRANSACTION REPORT'
+               ' (BSA/AML - Threshold: $10,000)'
+               DELIMITED BY SIZE INTO WS-RPT-LINE
+           WRITE REG-RPT-REC FROM WS-RPT-LINE
+           WRITE REG-RPT-REC FROM RPT-DASH-LINE
+
+           MOVE SPACES TO WS-RPT-LINE
+           STRING '     SEQ NUM   '
+               '  TYP  SOURCE ACCT   '
+               '  TARGET ACCT   '
+               '              AMOUNT  '
+               '  DATE'
+               DELIMITED BY SIZE INTO WS-RPT-LINE
+           WRITE REG-RPT-REC FROM WS-RPT-LINE
+           WRITE REG-RPT-REC FROM RPT-DASH-LINE
+
+           IF WS-LARGE-COUNT = 0
+               MOVE SPACES TO WS-RPT-LINE
+               STRING '     No large transactions to report.'
+                   DELIMITED BY SIZE INTO WS-RPT-LINE
+               WRITE REG-RPT-REC FROM WS-RPT-LINE
+           ELSE
+               PERFORM VARYING WS-SEARCH-IDX FROM 1 BY 1
+                   UNTIL WS-SEARCH-IDX > WS-LARGE-COUNT
+                   MOVE WS-LT-SEQ-NUM(WS-SEARCH-IDX)
+                       TO WS-RL-SEQ
+                   MOVE WS-LT-TYPE(WS-SEARCH-IDX)
+                       TO WS-RL-TYPE
+                   MOVE WS-LT-SRC-ACCT(WS-SEARCH-IDX)
+                       TO WS-RL-SRC
+                   MOVE WS-LT-TGT-ACCT(WS-SEARCH-IDX)
+                       TO WS-RL-TGT
+                   MOVE WS-LT-AMOUNT(WS-SEARCH-IDX)
+                       TO WS-RL-AMOUNT
+                   STRING
+                       WS-LT-DATE(WS-SEARCH-IDX)(1:4) '-'
+                       WS-LT-DATE(WS-SEARCH-IDX)(5:2) '-'
+                       WS-LT-DATE(WS-SEARCH-IDX)(7:2)
+                       DELIMITED BY SIZE INTO WS-RL-DATE
+                   WRITE REG-RPT-REC FROM WS-RPT-LT-LINE
+               END-PERFORM
+           END-IF
+
+           WRITE REG-RPT-REC FROM RPT-DASH-LINE
+           MOVE SPACES TO WS-RPT-LINE
+           STRING '     Total large transactions: '
+               WS-LARGE-COUNT
                DELIMITED BY SIZE INTO WS-RPT-LINE
            WRITE REG-RPT-REC FROM WS-RPT-LINE
            .
