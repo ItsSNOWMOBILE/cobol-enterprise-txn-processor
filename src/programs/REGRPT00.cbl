@@ -215,6 +215,7 @@
            PERFORM 4000-WRITE-TXN-SUMMARY
            PERFORM 5000-WRITE-CAPITAL-REPORT
            PERFORM 6000-WRITE-LARGE-TXN-REPORT
+           PERFORM 7000-WRITE-RISK-CONCENTRATION
            PERFORM 8000-WRITE-FOOTER
            PERFORM 9000-FINALIZE
            STOP RUN
@@ -568,6 +569,133 @@
                WS-LARGE-COUNT
                DELIMITED BY SIZE INTO WS-RPT-LINE
            WRITE REG-RPT-REC FROM WS-RPT-LINE
+           .
+
+       7000-WRITE-RISK-CONCENTRATION.
+           WRITE REG-RPT-REC FROM RPT-BLANK-LINE
+           WRITE REG-RPT-REC FROM RPT-BLANK-LINE
+           MOVE SPACES TO WS-RPT-LINE
+           STRING
+               '     REPORT 4: RISK CONCENTRATION ANALYSIS'
+               DELIMITED BY SIZE INTO WS-RPT-LINE
+           WRITE REG-RPT-REC FROM WS-RPT-LINE
+           WRITE REG-RPT-REC FROM RPT-DASH-LINE
+
+      * Top 10 accounts by exposure
+           MOVE SPACES TO WS-RPT-LINE
+           STRING '     TOP 10 ACCOUNTS BY RISK-WEIGHTED EXPOSURE'
+               DELIMITED BY SIZE INTO WS-RPT-LINE
+           WRITE REG-RPT-REC FROM WS-RPT-LINE
+
+           MOVE SPACES TO WS-RPT-LINE
+           STRING '     Rank  Account      '
+               '          Balance  '
+               'Wgt              Weighted  '
+               'Sector'
+               DELIMITED BY SIZE INTO WS-RPT-LINE
+           WRITE REG-RPT-REC FROM WS-RPT-LINE
+           WRITE REG-RPT-REC FROM RPT-DASH-LINE
+
+      * Simple bubble sort top 10 by weighted amount (descending)
+           PERFORM VARYING WS-SEARCH-IDX FROM 1 BY 1
+               UNTIL WS-SEARCH-IDX >= WS-RISK-COUNT
+               PERFORM VARYING WS-INNER-IDX FROM 1 BY 1
+                   UNTIL WS-INNER-IDX >=
+                       WS-RISK-COUNT - WS-SEARCH-IDX + 1
+                   IF WS-RK-WEIGHTED-AMT(WS-INNER-IDX) <
+                      WS-RK-WEIGHTED-AMT(WS-INNER-IDX + 1)
+      * Swap entries
+                       MOVE WS-RK-ACCOUNT-NUM(WS-INNER-IDX)
+                           TO WS-TEMP-ACCT
+                       MOVE WS-RK-ACCOUNT-NUM(WS-INNER-IDX + 1)
+                           TO WS-RK-ACCOUNT-NUM(WS-INNER-IDX)
+                       MOVE WS-TEMP-ACCT
+                           TO WS-RK-ACCOUNT-NUM(WS-INNER-IDX + 1)
+
+                       MOVE WS-RK-BALANCE(WS-INNER-IDX)
+                           TO WS-TEMP-BAL
+                       MOVE WS-RK-BALANCE(WS-INNER-IDX + 1)
+                           TO WS-RK-BALANCE(WS-INNER-IDX)
+                       MOVE WS-TEMP-BAL
+                           TO WS-RK-BALANCE(WS-INNER-IDX + 1)
+
+                       MOVE WS-RK-WEIGHTED-AMT(WS-INNER-IDX)
+                           TO WS-TEMP-BAL
+                       MOVE WS-RK-WEIGHTED-AMT(WS-INNER-IDX + 1)
+                           TO WS-RK-WEIGHTED-AMT(WS-INNER-IDX)
+                       MOVE WS-TEMP-BAL
+                         TO WS-RK-WEIGHTED-AMT(WS-INNER-IDX + 1)
+
+                       MOVE WS-RK-RISK-WEIGHT(WS-INNER-IDX)
+                           TO WS-TEMP-BAL
+                       MOVE WS-RK-RISK-WEIGHT(WS-INNER-IDX + 1)
+                           TO WS-RK-RISK-WEIGHT(WS-INNER-IDX)
+                       MOVE WS-TEMP-BAL
+                         TO WS-RK-RISK-WEIGHT(WS-INNER-IDX + 1)
+
+                       MOVE WS-RK-SECTOR(WS-INNER-IDX)
+                           TO WS-TEMP-SECTOR
+                       MOVE WS-RK-SECTOR(WS-INNER-IDX + 1)
+                           TO WS-RK-SECTOR(WS-INNER-IDX)
+                       MOVE WS-TEMP-SECTOR
+                           TO WS-RK-SECTOR(WS-INNER-IDX + 1)
+                   END-IF
+               END-PERFORM
+           END-PERFORM
+
+      * Print top 10
+           COMPUTE WS-SORT-IDX =
+               FUNCTION MIN(10, WS-RISK-COUNT)
+
+           PERFORM VARYING WS-SEARCH-IDX FROM 1 BY 1
+               UNTIL WS-SEARCH-IDX > WS-SORT-IDX
+               MOVE WS-SEARCH-IDX
+                   TO WS-RR-RANK
+               MOVE WS-RK-ACCOUNT-NUM(WS-SEARCH-IDX)
+                   TO WS-RR-ACCT
+               MOVE WS-RK-BALANCE(WS-SEARCH-IDX)
+                   TO WS-RR-BALANCE
+               MOVE WS-RK-RISK-WEIGHT(WS-SEARCH-IDX)
+                   TO WS-RR-WEIGHT
+               MOVE WS-RK-WEIGHTED-AMT(WS-SEARCH-IDX)
+                   TO WS-RR-WEIGHTED
+               MOVE WS-RK-SECTOR(WS-SEARCH-IDX)
+                   TO WS-RR-SECTOR
+               WRITE REG-RPT-REC FROM WS-RPT-RISK-LINE
+           END-PERFORM
+
+      * Sector concentration
+           WRITE REG-RPT-REC FROM RPT-BLANK-LINE
+           MOVE SPACES TO WS-RPT-LINE
+           STRING '     SECTOR CONCENTRATION'
+               DELIMITED BY SIZE INTO WS-RPT-LINE
+           WRITE REG-RPT-REC FROM WS-RPT-LINE
+
+           MOVE SPACES TO WS-RPT-LINE
+           STRING '     Code       Total Balance'
+               '      Accounts  Concentration'
+               DELIMITED BY SIZE INTO WS-RPT-LINE
+           WRITE REG-RPT-REC FROM WS-RPT-LINE
+           WRITE REG-RPT-REC FROM RPT-DASH-LINE
+
+      * Calculate percentages
+           PERFORM VARYING WS-SEARCH-IDX FROM 1 BY 1
+               UNTIL WS-SEARCH-IDX > WS-SECT-COUNT
+               IF WS-TOTAL-ASSETS > 0
+                   COMPUTE WS-SC-PCT(WS-SEARCH-IDX) =
+                       (WS-SC-TOTAL-BAL(WS-SEARCH-IDX)
+                       / WS-TOTAL-ASSETS) * 100
+               END-IF
+
+               MOVE WS-SC-CODE(WS-SEARCH-IDX) TO WS-RS-CODE
+               MOVE WS-SC-TOTAL-BAL(WS-SEARCH-IDX)
+                   TO WS-RS-TOTAL
+               MOVE WS-SC-ACCT-COUNT(WS-SEARCH-IDX)
+                   TO WS-RS-COUNT
+               MOVE WS-SC-PCT(WS-SEARCH-IDX)
+                   TO WS-RS-PCT
+               WRITE REG-RPT-REC FROM WS-RPT-SECTOR-LINE
+           END-PERFORM
            .
 
        8000-WRITE-FOOTER.
