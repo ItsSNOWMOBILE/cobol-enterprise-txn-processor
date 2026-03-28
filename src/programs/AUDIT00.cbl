@@ -293,6 +293,7 @@
                END-PERFORM
                CLOSE AUDIT-TXNVAL-FILE
            END-IF
+           SET NOT-END-OF-FILE TO TRUE
            .
 
        2200-MERGE-TXNPRC.
@@ -331,6 +332,7 @@
                END-PERFORM
                CLOSE AUDIT-TXNPRC-FILE
            END-IF
+           SET NOT-END-OF-FILE TO TRUE
            .
 
        2300-MERGE-LEDGR.
@@ -369,6 +371,7 @@
                END-PERFORM
                CLOSE AUDIT-LEDGR-FILE
            END-IF
+           SET NOT-END-OF-FILE TO TRUE
            .
 
        2400-MERGE-RECON.
@@ -407,6 +410,7 @@
                END-PERFORM
                CLOSE AUDIT-RECON-FILE
            END-IF
+           SET NOT-END-OF-FILE TO TRUE
            .
 
        2500-MERGE-REGRPT.
