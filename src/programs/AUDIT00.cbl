@@ -176,6 +176,7 @@
        0000-MAIN-CONTROL.
            PERFORM 1000-INITIALIZE
            PERFORM 2000-MERGE-AUDIT-FILES
+           PERFORM 3000-VERIFY-CHAINS
            PERFORM 4000-WRITE-SUMMARY
            PERFORM 9000-FINALIZE
            STOP RUN
@@ -444,6 +445,74 @@
                END-PERFORM
                CLOSE AUDIT-REGRPT-FILE
            END-IF
+           .
+
+       3000-VERIFY-CHAINS.
+           CLOSE MASTER-AUDIT-FILE
+
+           MOVE SPACES TO WS-RPT-LINE
+           STRING '     SECTION 2: HASH CHAIN VERIFICATION'
+               DELIMITED BY SIZE INTO WS-RPT-LINE
+           WRITE AUDIT-RPT-REC FROM WS-RPT-LINE
+           WRITE AUDIT-RPT-REC FROM RPT-DASH-LINE
+
+           MOVE SPACES TO WS-RPT-LINE
+           STRING '     File                '
+               '  Records   Breaks  Status'
+               DELIMITED BY SIZE INTO WS-RPT-LINE
+           WRITE AUDIT-RPT-REC FROM WS-RPT-LINE
+           WRITE AUDIT-RPT-REC FROM RPT-DASH-LINE
+
+      * Verify master audit trail
+           OPEN INPUT MASTER-AUDIT-FILE
+           MOVE ALL '0' TO WS-VERIFY-PREV-HASH
+           MOVE 0 TO WS-VERIFY-COUNT
+           MOVE 0 TO WS-VERIFY-BREAKS
+
+           SET NOT-END-OF-FILE TO TRUE
+           PERFORM UNTIL END-OF-FILE
+               READ MASTER-AUDIT-FILE INTO WS-VERIFY-RECORD
+                   AT END
+                       SET END-OF-FILE TO TRUE
+                   NOT AT END
+                       ADD 1 TO WS-VERIFY-COUNT
+
+      * Recompute hash for this record
+                       MOVE VFY-SEQUENCE-NUM
+                           TO AUD-SEQUENCE-NUM
+                       MOVE VFY-TXN-SEQUENCE
+                           TO AUD-TXN-SEQUENCE
+                       MOVE WS-VERIFY-PREV-HASH
+                           TO AUD-PREV-HASH
+                       PERFORM 8500-COMPUTE-HASH
+
+      * Compare computed vs stored
+                       IF WS-HASH-RESULT NOT =
+                          VFY-CURR-HASH
+                           ADD 1 TO WS-VERIFY-BREAKS
+                       END-IF
+
+                       MOVE VFY-CURR-HASH
+                           TO WS-VERIFY-PREV-HASH
+               END-READ
+           END-PERFORM
+
+           CLOSE MASTER-AUDIT-FILE
+
+           MOVE 'master-audit-trail' TO WS-VL-FILE
+           MOVE WS-VERIFY-COUNT     TO WS-VL-RECORDS
+           MOVE WS-VERIFY-BREAKS    TO WS-VL-BREAKS
+           IF WS-VERIFY-BREAKS = 0
+               MOVE 'INTACT    ' TO WS-VL-STATUS
+               ADD 1 TO WS-CHAINS-VERIFIED
+           ELSE
+               MOVE 'BROKEN    ' TO WS-VL-STATUS
+               ADD 1 TO WS-CHAINS-BROKEN
+               ADD WS-VERIFY-BREAKS TO WS-CHAIN-BREAKS
+           END-IF
+           WRITE AUDIT-RPT-REC FROM WS-RPT-VERIFY-LINE
+
+           WRITE AUDIT-RPT-REC FROM RPT-BLANK-LINE
            .
 
        4000-WRITE-SUMMARY.
