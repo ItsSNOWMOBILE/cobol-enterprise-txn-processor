@@ -161,7 +161,7 @@
            INITIALIZE WS-ACCOUNT-RECORD
            MOVE 'ACCT00000001' TO ACT-ACCOUNT-NUM
            MOVE 'NEXGEN TECHNOLOGIES INC'  TO ACT-ACCOUNT-NAME
-
+           MOVE 'CHK'          TO ACT-ACCOUNT-TYPE
            MOVE 'I'            TO ACT-TIER
            MOVE 'A'            TO ACT-STATUS
            MOVE 'USD'          TO ACT-CURRENCY
