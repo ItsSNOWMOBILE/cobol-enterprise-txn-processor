@@ -1,37 +1,157 @@
 # Enterprise Financial Transaction Processor
 
-A batch financial transaction processing system written in COBOL,
-replicating mainframe banking architecture.
+A complete batch financial transaction processing system written in **COBOL**, faithfully replicating the architecture of mainframe banking systems that process millions of transactions daily at global financial institutions.
 
 ## Architecture
 
-The system consists of 6 COBOL programs chained in a sequential pipeline:
+The system consists of **6 COBOL programs** chained in a sequential pipeline, exactly like end-of-day batch runs at major banks:
 
 ```
-TXNVAL00 --> TXNPRC00 --> LEDGR00 --> RECON00 --> REGRPT00 --> AUDIT00
+TXNVAL00 ──► TXNPRC00 ──► LEDGR00 ──► RECON00 ──► REGRPT00 ──► AUDIT00
 Input        Transaction   General     End-of-Day   Regulatory   Audit Trail
 Validation   Processing    Ledger      Reconcile    Reports      Consolidation
 ```
 
-## Programs
+### Programs
 
 | Program | Role | Description |
 |---------|------|-------------|
-| `TXNVAL00` | Input Validation | Validates formats, accounts, currencies, duplicates |
-| `TXNPRC00` | Processing Engine | Deposits, withdrawals, transfers, fees, interest |
-| `LEDGR00` | General Ledger | Double-entry bookkeeping with balance verification |
-| `RECON00` | Reconciliation | Balance verification and anomaly detection |
-| `REGRPT00` | Regulatory Reports | Daily summary, Basel III, BSA/AML |
-| `AUDIT00` | Audit Trail | Consolidation and hash chain verification |
+| `TXNVAL00` | Input Validation | Validates formats, accounts, currencies, duplicates, and business rules |
+| `TXNPRC00` | Processing Engine | Deposits, withdrawals, transfers, fees, interest, adjustments |
+| `LEDGR00` | General Ledger | Double-entry bookkeeping with balance invariant verification |
+| `RECON00` | Reconciliation | Balance verification, anomaly detection, suspense account monitoring |
+| `REGRPT00` | Regulatory Reports | Daily summary, capital adequacy ratio (Basel III), BSA/AML, risk concentration |
+| `AUDIT00` | Audit Trail | Consolidation and tamper-evident hash chain integrity verification |
+
+### Key Features
+
+- **Fixed-point arithmetic** — `PIC 9(13)V99`: no floating point, compliant with financial system standards
+- **Double-entry bookkeeping** — every entry debits one account and credits another; the invariant is verified automatically
+- **Tamper-evident hash chain** — each audit record contains the hash of the previous one, enabling detection of any modification
+- **Anomaly detection** — high volume (>50 txn/day), large transactions (>$10,000), balance swings (>200%)
+- **Mainframe return codes** — RC=0 (success), RC=4 (warning), RC=8 (error), RC=12 (critical)
+- **Copybook library** — shared data definitions across all programs
+- **Authentic JCL** — Job Control Language files included for mainframe documentation
+
+### Transaction Types
+
+| Code | Type | Description |
+|------|------|-------------|
+| `DEP` | Deposit | Credit to account |
+| `WDR` | Withdrawal | Debit with balance and overdraft check |
+| `XFR` | Transfer | Atomic debit+credit across two accounts |
+| `FEE` | Fee | Tiered calculation by account type |
+| `INT` | Interest | Daily accrual by balance band |
+| `ADJ` | Adjustment | Correction with mandatory reason code |
+
+### Fee & Interest Schedules
+
+**Service fees:**
+- Standard: 0.15%
+- Premium: 0.08%
+- Institutional: 0.03%
+
+**Interest rates (daily accrual):**
+- $0 - $10,000: 1.50%
+- $10,000 - $100,000: 2.25%
+- $100,000+: 3.10%
 
 ## Prerequisites
 
-- GnuCOBOL 3.x or higher
-- Bash
+- [GnuCOBOL](https://gnucobol.sourceforge.io/) 3.x or higher
+- Bash (Linux, macOS, or Git Bash on Windows)
+
+### Installing GnuCOBOL
+
+**Ubuntu/Debian:**
+```bash
+sudo apt-get install gnucobol
+```
+
+**macOS (Homebrew):**
+```bash
+brew install gnucobol
+```
+
+**Windows (MSYS2):**
+```bash
+pacman -S mingw-w64-x86_64-gnucobol
+```
 
 ## Running
 
 ```bash
+git clone https://github.com/ItsSNOWMOBILE/cobol-enterprise-txn-processor.git
+cd cobol-enterprise-txn-processor
+
+# Full pipeline (compile + run)
 chmod +x scripts/run-pipeline.sh
 ./scripts/run-pipeline.sh
+
+# Or manually with GnuCOBOL:
+export COB_CONFIG_DIR="$(dirname $(which cobc))/../share/gnucobol/config"
+mkdir -p bin data/input data/work data/output
+
+# Compile all programs
+for prog in GENDATA0 TXNVAL00 TXNPRC00 LEDGR00 RECON00 REGRPT00 AUDIT00; do
+    cobc -x -o bin/$prog -I . src/programs/$prog.cbl
+done
+
+# Generate test data and run the pipeline
+./bin/GENDATA0 && ./bin/TXNVAL00 && ./bin/TXNPRC00 && \
+./bin/LEDGR00 && ./bin/RECON00 && ./bin/REGRPT00 && ./bin/AUDIT00
 ```
+
+## Project Structure
+
+```
+cobol-enterprise-txn-processor/
+├── src/
+│   ├── programs/           # 7 COBOL programs
+│   │   ├── GENDATA0.cbl   # Test data generator
+│   │   ├── TXNVAL00.cbl   # Input validation
+│   │   ├── TXNPRC00.cbl   # Transaction processing
+│   │   ├── LEDGR00.cbl    # General ledger
+│   │   ├── RECON00.cbl    # Reconciliation
+│   │   ├── REGRPT00.cbl   # Regulatory reports
+│   │   └── AUDIT00.cbl    # Audit trail
+│   └── copybooks/          # Shared data definitions
+│       ├── TXNREC.cpy     # Transaction record
+│       ├── ACTREC.cpy     # Account record
+│       ├── JRNREC.cpy     # Journal entry
+│       ├── ERRREC.cpy     # Error record
+│       ├── AUDREC.cpy     # Audit record
+│       └── RPTFLD.cpy     # Report fields
+├── data/                   # Generated by GENDATA0 (29 accounts, 50 transactions)
+├── jcl/
+│   └── DAILY.jcl           # Authentic mainframe JCL
+├── scripts/
+│   └── run-pipeline.sh     # Build and run script
+└── README.md
+```
+
+## Generated Reports
+
+After running, the following reports are available in `data/output/`:
+
+1. **validation-errors.rpt** — Detailed report of rejected transactions
+2. **reconciliation.rpt** — End-of-day reconciliation with balance verification
+3. **regulatory-reports.rpt** — Regulatory report suite (summary, Basel III, BSA/AML, concentration)
+4. **audit-integrity.rpt** — Audit trail integrity verification report
+5. **master-audit-trail.dat** — Consolidated audit trail with hash chain
+
+## Technical Context
+
+This project demonstrates mastery of core mainframe financial processing concepts:
+
+- **Sequential batch processing** — Pipeline architecture where each program produces the next one's input
+- **Double-entry bookkeeping** — Fundamental invariant of financial accounting
+- **Tamper-evident audit trail** — Hash chain for modification detection
+- **Regulatory reporting** — Basel III (capital adequacy), BSA/AML ($10,000 threshold)
+- **Return codes** — Mainframe conventions for step-to-step flow control
+- **Copybooks** — Data definition reuse across programs
+- **JCL** — Job Control Language for mainframe scheduling
+
+## License
+
+MIT
