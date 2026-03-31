@@ -154,4 +154,4 @@ This project demonstrates mastery of core mainframe financial processing concept
 
 ## License
 
-MIT
+MIT. See [LICENSE](LICENSE) for details.
